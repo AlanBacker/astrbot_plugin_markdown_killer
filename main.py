@@ -4,11 +4,9 @@ from astrbot.api.provider import LLMResponse
 from astrbot.api import logger, AstrBotConfig
 import re
 
-# 模型偶尔漏出的残留：照抄的 <system_reminder> 系统提醒（整段，没闭合就删到结尾）、
-# CDATA 开头标记、"]]>" 及紧跟的闭合标签、回复末尾孤立的闭合标签
+# 模型偶尔漏出的 XML/CDATA 残留：CDATA 开头标记、"]]>" 及紧跟的闭合标签、回复末尾孤立的闭合标签
 LEAKED_MARKUP_RE = re.compile(
-    r"\s*<system_reminder>[\s\S]*?(?:</system_reminder>|$)"
-    r"|<!\[CDATA\[|\]\]>(?:\s*</[A-Za-z][\w:-]*>)*|(?:\s*</[A-Za-z][\w:-]*>)+\s*$"
+    r"<!\[CDATA\[|\]\]>(?:\s*</[A-Za-z][\w:-]*>)*|(?:\s*</[A-Za-z][\w:-]*>)+\s*$"
 )
 
 # AstrBot 内容安全拦下消息时发的英文提示（astrbot/core/pipeline/content_safety_check/stage.py）
@@ -25,7 +23,7 @@ REWRITE_PROMPT = (
 # 改写失败时按这些标点切分句，去掉撞词的那几段
 CLAUSE_END_RE = re.compile(r"(?<=[，。！？；,.!?;\n])")
 
-@register("astrbot_plugin_markdown_killer", "AlanBacker", "移除输出中的Markdown格式（添加全局控制开关）", "0.0.9", "https://github.com/AlanBacker/astrbot_plugin_markdown_killer")
+@register("astrbot_plugin_markdown_killer", "AlanBacker", "移除输出中的Markdown格式（添加全局控制开关）", "0.0.10", "https://github.com/AlanBacker/astrbot_plugin_markdown_killer")
 class MarkdownKillerPlugin(Star):
     def __init__(self, context: Context, config: AstrBotConfig):
         super().__init__(context)
@@ -162,10 +160,10 @@ class MarkdownKillerPlugin(Star):
 
     def strip_leaked_markup(self, text: str) -> str:
         """
-        移除系统提醒和 XML/CDATA 残留；没有残留时原样返回（不动首尾空白）
+        移除 XML/CDATA 残留；没有残留时原样返回（不动首尾空白）
         """
         cleaned = LEAKED_MARKUP_RE.sub("", text)
-        return cleaned.strip() if cleaned != text else text
+        return cleaned.rstrip() if cleaned != text else text
 
     @filter.on_decorating_result()
     async def on_decorating_result(self, event: AstrMessageEvent):
